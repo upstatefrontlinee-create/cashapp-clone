@@ -1,0 +1,6 @@
+{
+  "name": "CashAppk",
+  "description": "Unrestricted Cash App-inspired personal virtual wallet, mock P2P transfer platform, custom virtual card studio, savings buckets, split-bill ledger, and AI budget strategist.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

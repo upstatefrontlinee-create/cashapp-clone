@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CashAppk</string>
+    <string name="virtual_balance_badge">VIRTUAL BALANCE • NO REAL MONEY</string>
+    <string name="sign_in_tagline">Unrestricted virtual wallet, mock P2P transfers, custom card studio &amp; AI budget coach.</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="nav_pad">Pay</string>
+    <string name="nav_wallet">Wallet</string>
+    <string name="nav_card">Card</string>
+    <string name="nav_activity">Activity</string>
+    <string name="ai_strategist_title">AI Strategist</string>
+    <string name="ai_strategist_subtitle">Powered by High-Thinking analysis on your live wallet</string>
+</resources>

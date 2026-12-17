@@ -1,0 +1,281 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL PRIMITIVES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCashtagId(tag) {
+      return tag is string && tag.size() >= 3 && tag.size() <= 30 && tag.matches('^[a-z0-9_]+$');
+    }
+
+    // --- VALIDATION HELPERS ---
+
+    function isValidUserWalletProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.cashtag is string && data.cashtag.size() >= 3 && data.cashtag.size() <= 30 &&
+             data.cashtag.matches('^[a-z0-9_]+$') &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.balanceCents is int && data.balanceCents >= 0 && data.balanceCents <= 10000000000 &&
+             data.roundUpIncrementCents is int && data.roundUpIncrementCents in [100, 500, 1000] &&
+             (!('targetBucketId' in data) || (data.targetBucketId is string && data.targetBucketId.size() <= 128));
+    }
+
+    function isValidCashtagHandle(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.cashtag is string && isValidCashtagId(data.cashtag) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60;
+    }
+
+    function isValidP2pTransfer(data) {
+      return data.kind in ['SEND', 'REQUEST'] &&
+             data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+             data.senderTag is string && data.senderTag.size() >= 1 && data.senderTag.size() <= 32 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
+             (!('recipientUid' in data) || (data.recipientUid is string && data.recipientUid.size() >= 1 && data.recipientUid.size() <= 128)) &&
+             data.recipientIdentifier is string && data.recipientIdentifier.size() >= 1 && data.recipientIdentifier.size() <= 100 &&
+             data.recipientType in ['USERNAME', 'EMAIL', 'PHONE'] &&
+             data.amountCents is int && data.amountCents > 0 && data.amountCents <= 100000000 &&
+             data.note is string && data.note.size() <= 140 &&
+             data.status in ['PENDING_CLAIM', 'PENDING_PAYMENT', 'COMPLETED', 'DECLINED', 'EXTERNAL_MOCK'] &&
+             data.participantUids is list &&
+             data.participantUids.size() >= 1 && data.participantUids.size() <= 2 &&
+             data.participantUids[0] is string;
+    }
+
+    function isValidSavedContact(data) {
+      return data.label is string && data.label.size() >= 1 && data.label.size() <= 60 &&
+             data.identifier is string && data.identifier.size() >= 1 && data.identifier.size() <= 100 &&
+             data.identifierType in ['USERNAME', 'EMAIL', 'PHONE'];
+    }
+
+    function isValidWalletTransaction(data) {
+      return data.type in ['EXPENSE', 'INCOME', 'BUCKET_TRANSFER', 'ROUND_UP', 'P2P_SENT', 'P2P_RECEIVED'] &&
+             data.amountCents is int && data.amountCents > 0 && data.amountCents <= 100000000 &&
+             data.roundUpCents is int && data.roundUpCents >= 0 && data.roundUpCents <= 10000 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             data.note is string && data.note.size() <= 140 &&
+             (!('bucketId' in data) || (data.bucketId is string && data.bucketId.size() <= 128)) &&
+             (!('counterparty' in data) || (data.counterparty is string && data.counterparty.size() <= 100));
+    }
+
+    function isValidSavingsBucket(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 50 &&
+             data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 30 &&
+             data.colorHex is string && data.colorHex.size() >= 4 && data.colorHex.size() <= 12 &&
+             data.currentCents is int && data.currentCents >= 0 && data.currentCents <= 10000000000 &&
+             data.goalCents is int && data.goalCents > 0 && data.goalCents <= 10000000000 &&
+             data.roundUpEnabled is bool;
+    }
+
+    function isValidVirtualCardConfig(data) {
+      return data.finishTheme in ['OBSIDIAN', 'NEON_MINT', 'CARBON_HOLO', 'EMERALD_METAL'] &&
+             data.cardHolderTag is string && data.cardHolderTag.size() >= 1 && data.cardHolderTag.size() <= 32 &&
+             data.signatureData is string && data.signatureData.size() <= 15000 &&
+             data.frozen is bool &&
+             data.monthlyLimitCents is int && data.monthlyLimitCents >= 0 && data.monthlyLimitCents <= 10000000000 &&
+             data.showCardNumber is bool;
+    }
+
+    function isValidPeerIou(data) {
+      return data.peerName is string && data.peerName.size() >= 1 && data.peerName.size() <= 60 &&
+             data.peerIdentifier is string && data.peerIdentifier.size() <= 100 &&
+             data.direction in ['OWED_TO_ME', 'I_OWE'] &&
+             data.amountCents is int && data.amountCents > 0 && data.amountCents <= 100000000 &&
+             data.splitTotalCents is int && data.splitTotalCents >= 0 && data.splitTotalCents <= 1000000000 &&
+             data.note is string && data.note.size() <= 140 &&
+             data.status in ['OPEN', 'SETTLED'];
+    }
+
+    // --- COLLECTION RULES ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'cashtag', 'displayName', 'balanceCents', 'roundUpIncrementCents', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'cashtag', 'displayName', 'balanceCents', 'roundUpIncrementCents', 'targetBucketId', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserWalletProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserWalletProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['cashtag', 'displayName', 'balanceCents', 'roundUpIncrementCents', 'targetBucketId', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /contacts/{contactId} {
+        allow get: if isOwner(userId) && isValidId(contactId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(contactId) &&
+                         incoming().keys().hasAll(['label', 'identifier', 'identifierType', 'createdAt']) &&
+                         incoming().keys().hasOnly(['label', 'identifier', 'identifierType', 'createdAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         isValidSavedContact(incoming());
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(contactId);
+      }
+
+      match /transactions/{txId} {
+        allow get: if isOwner(userId) && isValidId(txId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(txId) &&
+                         incoming().keys().hasAll(['type', 'amountCents', 'roundUpCents', 'category', 'note', 'createdAt']) &&
+                         incoming().keys().hasOnly(['type', 'amountCents', 'roundUpCents', 'category', 'note', 'bucketId', 'counterparty', 'createdAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         isValidWalletTransaction(incoming());
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(txId);
+      }
+
+      match /buckets/{bucketId} {
+        allow get: if isOwner(userId) && isValidId(bucketId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(bucketId) &&
+                         incoming().keys().hasAll(['name', 'iconKey', 'colorHex', 'currentCents', 'goalCents', 'roundUpEnabled', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['name', 'iconKey', 'colorHex', 'currentCents', 'goalCents', 'roundUpEnabled', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidSavingsBucket(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(bucketId) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidSavingsBucket(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'iconKey', 'colorHex', 'currentCents', 'goalCents', 'roundUpEnabled', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(bucketId);
+      }
+
+      match /cards/{cardId} {
+        allow get: if isOwner(userId) && isValidId(cardId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(cardId) &&
+                         incoming().keys().hasAll(['finishTheme', 'cardHolderTag', 'signatureData', 'frozen', 'monthlyLimitCents', 'showCardNumber', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['finishTheme', 'cardHolderTag', 'signatureData', 'frozen', 'monthlyLimitCents', 'showCardNumber', 'updatedAt']) &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidVirtualCardConfig(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(cardId) &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidVirtualCardConfig(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['finishTheme', 'cardHolderTag', 'signatureData', 'frozen', 'monthlyLimitCents', 'showCardNumber', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(cardId);
+      }
+
+      match /ious/{iouId} {
+        allow get: if isOwner(userId) && isValidId(iouId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(iouId) &&
+                         incoming().keys().hasAll(['peerName', 'peerIdentifier', 'direction', 'amountCents', 'splitTotalCents', 'note', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['peerName', 'peerIdentifier', 'direction', 'amountCents', 'splitTotalCents', 'note', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidPeerIou(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(iouId) &&
+                         existing().status == 'OPEN' &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidPeerIou(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'amountCents', 'note', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(iouId);
+      }
+    }
+
+    match /handles/{cashtag} {
+      allow get: if isSignedIn() && isValidCashtagId(cashtag);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() &&
+                       isValidCashtagId(cashtag) &&
+                       incoming().uid == request.auth.uid &&
+                       incoming().cashtag == cashtag &&
+                       incoming().keys().hasAll(['uid', 'cashtag', 'displayName', 'createdAt']) &&
+                       incoming().keys().hasOnly(['uid', 'cashtag', 'displayName', 'createdAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       isValidCashtagHandle(incoming());
+      allow update: if isSignedIn() &&
+                       isValidCashtagId(cashtag) &&
+                       existing().uid == request.auth.uid &&
+                       incoming().uid == existing().uid &&
+                       incoming().cashtag == existing().cashtag &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidCashtagHandle(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName']);
+      allow delete: if isSignedIn() && isValidCashtagId(cashtag) && existing().uid == request.auth.uid;
+    }
+
+    match /p2p_transfers/{transferId} {
+      allow get: if isSignedIn() && isValidId(transferId) && request.auth.uid in existing().participantUids;
+      allow list: if isSignedIn() && request.auth.uid in existing().participantUids;
+      allow create: if isSignedIn() &&
+                       isValidId(transferId) &&
+                       incoming().senderUid == request.auth.uid &&
+                       request.auth.uid in incoming().participantUids &&
+                       (
+                         (incoming().participantUids.size() == 1 && !('recipientUid' in incoming())) ||
+                         (incoming().participantUids.size() == 2 && 'recipientUid' in incoming() && incoming().recipientUid is string && incoming().recipientUid in incoming().participantUids && incoming().recipientUid != request.auth.uid)
+                       ) &&
+                       (
+                         (incoming().kind == 'SEND' && (('recipientUid' in incoming() && incoming().status == 'PENDING_CLAIM') || (!('recipientUid' in incoming()) && incoming().status == 'EXTERNAL_MOCK'))) ||
+                         (incoming().kind == 'REQUEST' && incoming().status == 'PENDING_PAYMENT')
+                       ) &&
+                       incoming().keys().hasAll(['kind', 'senderUid', 'senderTag', 'senderName', 'recipientIdentifier', 'recipientType', 'amountCents', 'note', 'status', 'participantUids', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['kind', 'senderUid', 'senderTag', 'senderName', 'recipientUid', 'recipientIdentifier', 'recipientType', 'amountCents', 'note', 'status', 'participantUids', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidP2pTransfer(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(transferId) &&
+                       isValidP2pTransfer(incoming()) &&
+                       existing().status in ['PENDING_CLAIM', 'PENDING_PAYMENT'] &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       (
+                         // Recipient claims incoming SEND
+                         (existing().kind == 'SEND' && existing().status == 'PENDING_CLAIM' && ('recipientUid' in existing()) && existing().recipientUid == request.auth.uid && incoming().status == 'COMPLETED') ||
+                         // Recipient pays or declines incoming REQUEST
+                         (existing().kind == 'REQUEST' && existing().status == 'PENDING_PAYMENT' && ('recipientUid' in existing()) && existing().recipientUid == request.auth.uid && incoming().status in ['COMPLETED', 'DECLINED']) ||
+                         // Sender cancels pending REQUEST or marks external REQUEST as settled
+                         (existing().kind == 'REQUEST' && existing().status == 'PENDING_PAYMENT' && existing().senderUid == request.auth.uid && (incoming().status == 'DECLINED' || (!('recipientUid' in existing()) && incoming().status == 'COMPLETED')))
+                       );
+      allow delete: if false;
+    }
+  }
+}

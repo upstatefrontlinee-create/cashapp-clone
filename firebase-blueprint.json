@@ -1,0 +1,163 @@
+{
+  "entities": {
+    "UserWalletProfile": {
+      "title": "UserWalletProfile",
+      "description": "Personal virtual wallet profile, mock balance, cashtag, and round-up settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the wallet owner." },
+        "cashtag": { "type": "string", "description": "Public handle without leading $." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "balanceCents": { "type": "integer", "description": "Virtual balance in cents." },
+        "roundUpIncrementCents": { "type": "integer", "description": "Round-up increment in cents (100, 500, or 1000)." },
+        "targetBucketId": { "type": "string", "description": "Optional target savings bucket ID for spare-change round-ups." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Update timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "cashtag", "displayName", "balanceCents", "roundUpIncrementCents", "createdAt", "updatedAt"]
+    },
+    "CashtagHandle": {
+      "title": "CashtagHandle",
+      "description": "Public non-PII cashtag lookup directory mapping cashtag handle to UID and display name.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "cashtag": { "type": "string", "description": "Normalized lowercase cashtag handle." },
+        "displayName": { "type": "string", "description": "Public display name." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Registration timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["uid", "cashtag", "displayName", "createdAt"]
+    },
+    "P2pTransfer": {
+      "title": "P2pTransfer",
+      "description": "Mock peer-to-peer send or request transaction between users or external identifiers with custom payment note.",
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "enum": ["SEND", "REQUEST"], "description": "Transfer direction." },
+        "senderUid": { "type": "string", "description": "Creator Firebase Auth UID." },
+        "senderTag": { "type": "string", "description": "Creator cashtag." },
+        "senderName": { "type": "string", "description": "Creator display name." },
+        "recipientUid": { "type": "string", "description": "Optional resolved recipient UID." },
+        "recipientIdentifier": { "type": "string", "description": "Recipient username, email, or phone." },
+        "recipientType": { "type": "string", "enum": ["USERNAME", "EMAIL", "PHONE"], "description": "Identifier classification." },
+        "amountCents": { "type": "integer", "description": "Mock transfer amount in cents." },
+        "note": { "type": "string", "description": "Custom payment note." },
+        "status": { "type": "string", "enum": ["PENDING_CLAIM", "PENDING_PAYMENT", "COMPLETED", "DECLINED", "EXTERNAL_MOCK"], "description": "Current mock transfer lifecycle state." },
+        "participantUids": { "type": "array", "description": "1 or 2 participant UIDs for secure arrayContains queries." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Update timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["kind", "senderUid", "senderTag", "senderName", "recipientIdentifier", "recipientType", "amountCents", "note", "status", "participantUids", "createdAt", "updatedAt"]
+    },
+    "SavedContact": {
+      "title": "SavedContact",
+      "description": "Private saved quick contact for mock P2P sends and requests.",
+      "type": "object",
+      "properties": {
+        "label": { "type": "string", "description": "Contact label." },
+        "identifier": { "type": "string", "description": "Username, email, or phone." },
+        "identifierType": { "type": "string", "enum": ["USERNAME", "EMAIL", "PHONE"], "description": "Identifier type." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["label", "identifier", "identifierType", "createdAt"]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Personal ledger entry for expenses, income, round-ups, bucket moves, and P2P settlements.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["EXPENSE", "INCOME", "BUCKET_TRANSFER", "ROUND_UP", "P2P_SENT", "P2P_RECEIVED"], "description": "Ledger entry type." },
+        "amountCents": { "type": "integer", "description": "Transaction amount in cents." },
+        "roundUpCents": { "type": "integer", "description": "Associated round-up amount in cents." },
+        "category": { "type": "string", "description": "Budget category." },
+        "note": { "type": "string", "description": "Optional description or payment note." },
+        "bucketId": { "type": "string", "description": "Optional associated bucket ID." },
+        "counterparty": { "type": "string", "description": "Optional counterparty handle or identifier." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["type", "amountCents", "roundUpCents", "category", "note", "createdAt"]
+    },
+    "SavingsBucket": {
+      "title": "SavingsBucket",
+      "description": "Custom virtual savings vault with goal target and round-up opt-in.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Bucket title." },
+        "iconKey": { "type": "string", "description": "Icon identifier." },
+        "colorHex": { "type": "string", "description": "Accent color hex." },
+        "currentCents": { "type": "integer", "description": "Current saved virtual cents." },
+        "goalCents": { "type": "integer", "description": "Target goal in cents." },
+        "roundUpEnabled": { "type": "boolean", "description": "Whether spare-change round-ups fund this bucket." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Update timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["name", "iconKey", "colorHex", "currentCents", "goalCents", "roundUpEnabled", "createdAt", "updatedAt"]
+    },
+    "VirtualCardConfig": {
+      "title": "VirtualCardConfig",
+      "description": "Customizable virtual debit card theme, signature strokes, and simulated limit settings.",
+      "type": "object",
+      "properties": {
+        "finishTheme": { "type": "string", "enum": ["OBSIDIAN", "NEON_MINT", "CARBON_HOLO", "EMERALD_METAL"], "description": "Card finish theme." },
+        "cardHolderTag": { "type": "string", "description": "Engraved cashtag on card." },
+        "signatureData": { "type": "string", "description": "Serialized normalized freehand strokes." },
+        "frozen": { "type": "boolean", "description": "Simulated card freeze state." },
+        "monthlyLimitCents": { "type": "integer", "description": "Simulated monthly budget limit in cents." },
+        "showCardNumber": { "type": "boolean", "description": "Whether virtual card number digits are revealed." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Update timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["finishTheme", "cardHolderTag", "signatureData", "frozen", "monthlyLimitCents", "showCardNumber", "updatedAt"]
+    },
+    "PeerIou": {
+      "title": "PeerIou",
+      "description": "Personal IOU and split-bill ledger entry.",
+      "type": "object",
+      "properties": {
+        "peerName": { "type": "string", "description": "Friend or peer name." },
+        "peerIdentifier": { "type": "string", "description": "Optional peer handle, email, or phone." },
+        "direction": { "type": "string", "enum": ["OWED_TO_ME", "I_OWE"], "description": "Whether peer owes user or user owes peer." },
+        "amountCents": { "type": "integer", "description": "IOU amount in cents." },
+        "splitTotalCents": { "type": "integer", "description": "Total bill before split in cents." },
+        "note": { "type": "string", "description": "Bill or IOU note." },
+        "status": { "type": "string", "enum": ["OPEN", "SETTLED"], "description": "Settlement status." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Update timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["peerName", "peerIdentifier", "direction", "amountCents", "splitTotalCents", "note", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWalletProfile" },
+      "description": "Owner-isolated virtual wallet profile and balance."
+    },
+    "/handles/{cashtag}": {
+      "schema": { "$ref": "#/entities/CashtagHandle" },
+      "description": "Public non-PII cashtag registry for P2P recipient resolution."
+    },
+    "/p2p_transfers/{transferId}": {
+      "schema": { "$ref": "#/entities/P2pTransfer" },
+      "description": "Mock peer-to-peer send and request ledger scoped to participant UIDs."
+    },
+    "/users/{userId}/contacts/{contactId}": {
+      "schema": { "$ref": "#/entities/SavedContact" },
+      "description": "Owner-isolated saved peer contacts."
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/WalletTransaction" },
+      "description": "Owner-isolated wallet activity feed."
+    },
+    "/users/{userId}/buckets/{bucketId}": {
+      "schema": { "$ref": "#/entities/SavingsBucket" },
+      "description": "Owner-isolated savings buckets and round-up goals."
+    },
+    "/users/{userId}/cards/{cardId}": {
+      "schema": { "$ref": "#/entities/VirtualCardConfig" },
+      "description": "Owner-isolated custom virtual debit card configuration."
+    },
+    "/users/{userId}/ious/{iouId}": {
+      "schema": { "$ref": "#/entities/PeerIou" },
+      "description": "Owner-isolated split-bill IOUs."
+    }
+  }
+}
